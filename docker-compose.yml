@@ -1,0 +1,36 @@
+services:
+  kotbuz-api:
+    build: ./app
+    environment:
+      APP_ENV: ${APP_ENV:?Set APP_ENV in .env}
+      SERVICE_NAME: ${SERVICE_NAME:?Set SERVICE_NAME in .env}
+      SHELTER_NAME: ${SHELTER_NAME:?Set SHELTER_NAME in .env}
+      APP_PORT: ${APP_PORT:?Set APP_PORT in .env}
+    ports:
+      - "127.0.0.1:${HOST_PORT:?Set HOST_PORT in .env}:${APP_PORT}"
+    networks: [shelter-net]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:${APP_PORT}/health', timeout=2).close()"]
+      interval: 30s
+      start_period: 10s
+      start_interval: 1s
+      timeout: 3s
+
+  dog-checker:
+    image: curlimages/curl:8.11.1
+    depends_on:
+      kotbuz-api:
+        condition: service_healthy
+    networks: [shelter-net]
+    command:
+      - --fail
+      - --silent
+      - --show-error
+      - --max-time
+      - "10"
+      - http://kotbuz-api:${APP_PORT}/dogs
+
+networks:
+  shelter-net:
+    driver: bridge
